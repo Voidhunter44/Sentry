@@ -1,0 +1,152 @@
+from __future__ import annotations
+
+import asyncio
+import logging
+import queue
+import threading
+import time
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, AsyncIterator, Optional
+
+logger = logging.getLogger("sentry.vision")
+
+
+@dataclass
+class VisionEvent:
+    kind: str  # "face_detected" | "trusted_face" | "unknown_face"
+    snapshot_jpeg: Optional[bytes] = None
+    detail: str = ""
+
+
+class VisionPipeline:
+    def __init__(self, camera_index: int = 0, trusted_faces_dir: str = "trusted_faces",
+                 poll_seconds: float = 0.5, match_tolerance: float = 0.55,
+                 min_face_px: int = 60):
+        self.camera_index = int(camera_index)
+        self.trusted_faces_dir = Path(trusted_faces_dir)
+        self.poll_seconds = float(poll_seconds)
+        self.match_tolerance = float(match_tolerance)
+        self.min_face_px = int(min_face_px)
+        self._queue: "queue.Queue[VisionEvent]" = queue.Queue()
+        self._thread: Optional[threading.Thread] = None
+        self._stop = threading.Event()
+
+    async def start(self) -> None:
+        import cv2
+        cap = cv2.VideoCapture(self.camera_index)
+        if not cap.isOpened():
+            cap.release()
+            raise RuntimeError(f"cannot open camera index {self.camera_index}")
+        cap.release()
+        self._stop.clear()
+        self._thread = threading.Thread(target=self._run, name="sentry-vision",
+                                        daemon=True)
+        self._thread.start()
+        logger.info("vision pipeline started (camera index %s)", self.camera_index)
+
+    async def stop(self) -> None:
+        self._stop.set()
+        if self._thread:
+            self._thread.join(timeout=5)
+            self._thread = None
+
+    def set_sensitivity(self, min_face_px: int) -> None:
+        if min_face_px < 20:
+            raise ValueError("min_face_px must be >= 20")
+        self.min_face_px = int(min_face_px)
+
+    async def events(self) -> AsyncIterator[VisionEvent]:
+        while True:
+            event = await asyncio.to_thread(self._queue.get)
+            yield event
+
+    def _load_trusted_encodings(self) -> list:
+        try:
+            import face_recognition
+        except ImportError:
+            logger.info("face_recognition not installed; detection only, "
+                        "every face will be UNKNOWN")
+            return []
+        encodings = []
+        if not self.trusted_faces_dir.is_dir():
+            logger.info("no trusted_faces/ directory; every face will be UNKNOWN")
+            return []
+        for path in sorted(self.trusted_faces_dir.iterdir()):
+            if path.suffix.lower() not in {".jpg", ".jpeg", ".png"}:
+                continue
+            try:
+                image = face_recognition.load_image_file(str(path))
+                found = face_recognition.face_encodings(image)
+                if found:
+                    encodings.append(found[0])
+                    logger.info("enrolled a trusted face from %s", path.name)
+                else:
+                    logger.warning("no face found in %s; skipped", path.name)
+            except Exception:
+                logger.exception("failed to enroll %s", path.name)
+        if not encodings:
+            logger.info("no trusted faces enrolled; every face will be UNKNOWN")
+        return encodings
+
+    def _run(self) -> None:
+        import cv2
+        trusted = self._load_trusted_encodings()
+        cascade = cv2.CascadeClassifier(
+            cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
+        cap = cv2.VideoCapture(self.camera_index)
+        try:
+            face_present = False
+            while not self._stop.is_set():
+                ok, frame = cap.read()
+                if not ok:
+                    time.sleep(1.0)
+                    continue
+                gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+                faces = cascade.detectMultiScale(
+                    gray, scaleFactor=1.1, minNeighbors=5,
+                    minSize=(self.min_face_px, self.min_face_px))
+                if len(faces) == 0:
+                    face_present = False
+                    time.sleep(self.poll_seconds)
+                    continue
+                if not face_present:
+                    face_present = True
+                    self._emit(VisionEvent(kind="face_detected",
+                                           detail="motion_face_seen"))
+                snapshot = self._encode_jpeg(frame)
+                kind, detail = self._classify(frame, trusted)
+                self._emit(VisionEvent(kind=kind, snapshot_jpeg=snapshot,
+                                       detail=detail))
+                time.sleep(self.poll_seconds)
+        finally:
+            cap.release()
+            logger.info("vision pipeline stopped")
+
+    def _classify(self, frame: Any, trusted: list) -> tuple:
+        if not trusted:
+            return "unknown_face", "no_trusted_faces_enrolled"
+        try:
+            import face_recognition
+            rgb = frame[:, :, ::-1]
+            locations = face_recognition.face_locations(rgb)
+            encodings = face_recognition.face_encodings(rgb, locations)
+            for encoding in encodings:
+                matches = face_recognition.compare_faces(
+                    trusted, encoding, tolerance=self.match_tolerance)
+                if any(matches):
+                    return "trusted_face", "face_matched_whitelist"
+            return "unknown_face", "face_not_in_whitelist"
+        except Exception:
+            logger.exception("face matching failed; reporting UNKNOWN")
+            return "unknown_face", "matching_error"
+
+    @staticmethod
+    def _encode_jpeg(frame: Any) -> Optional[bytes]:
+        import cv2
+        ok, buf = cv2.imencode(".jpg", frame)
+        return buf.tobytes() if ok else None
+
+    def _emit(self, event: VisionEvent) -> None:
+        self._queue.put(event)
+
