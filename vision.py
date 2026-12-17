@@ -140,6 +140,7 @@ class VisionPipeline:
         cap = cv2.VideoCapture(self.camera_index)
         try:
             face_present = False
+            unknown_streak = 0
             while not self._stop.is_set():
                 ok, frame = cap.read()
                 if not ok:
@@ -151,6 +152,7 @@ class VisionPipeline:
                     minSize=(self.min_face_px, self.min_face_px))
                 if len(faces) == 0:
                     face_present = False
+                    unknown_streak = 0
                     self._annotate(frame, (), "", "")
                     time.sleep(self.poll_seconds)
                     continue
@@ -158,9 +160,16 @@ class VisionPipeline:
                     face_present = True
                     self._emit(VisionEvent(kind="face_detected",
                                            detail="motion_face_seen"))
-                snapshot = self._encode_jpeg(frame)
                 kind, detail = self._classify(frame, trusted)
                 self._annotate(frame, faces, kind, detail)
+                if kind == "unknown_face":
+                    unknown_streak += 1
+                else:
+                    unknown_streak = 0
+                if kind == "unknown_face" and unknown_streak < 3:
+                    time.sleep(self.poll_seconds)
+                    continue
+                snapshot = self._encode_jpeg(frame)
                 self._emit(VisionEvent(kind=kind, snapshot_jpeg=snapshot,
                                        detail=detail))
                 time.sleep(self.poll_seconds)

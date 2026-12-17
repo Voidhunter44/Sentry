@@ -188,6 +188,7 @@ class Sentry:
         self.armed = False
         self.state = State.DISARMED
         self.last_alert_at = None
+        self.last_face_kind = None
         self.monitor_task = None
 
     async def set_armed(self, armed: bool) -> None:
@@ -235,12 +236,14 @@ class Sentry:
             await self.set_state(State.SCANNING)
             return
         if event.kind == "trusted_face":
+            self.last_face_kind = "trusted"
             await self.set_state(State.IDLE)
             return
         if event.kind != "unknown_face":
             logger.warning("ignoring unrecognized vision event kind %r", event.kind)
             return
 
+        self.last_face_kind = "unknown"
         now = time.monotonic()
         if (self.last_alert_at is not None
                 and now - self.last_alert_at < self.config.cooldown_seconds):
@@ -250,6 +253,9 @@ class Sentry:
         await self.set_state(State.UNKNOWN_ALERT)
 
         roast = await generate_roast()
+        if self.last_face_kind != "unknown":
+            logger.info("trusted face seen while roasting; dropping alert")
+            return
         await broadcast(self.sockets, {"type": "roast", "text": roast})
 
         timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
@@ -281,7 +287,8 @@ def create_app(config: Config | None = None) -> FastAPI:
     pipeline = vision.VisionPipeline(
     camera_index=config.camera_index,
     trusted_faces_dir=config.trusted_faces_dir,
-    poll_seconds=0.01,
+    poll_seconds=0.15,
+    match_tolerance=0.6,
     )
     sentry = Sentry(config, pipeline, sockets=set())
     sessions = {}
