@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SENTRY Login</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="dash">
+  <h1>SENTRY</h1>
+  <section>
+    <form method="post" action="/login">
+      <label>Auth token
+        <input id="token" name="token" type="password" autocomplete="off" required autofocus>
+      </label>
+      <button type="submit">Log in</button>
+    </form>
+    <p id="err" style="color:#ff5d5d">{error}</p>
+    <p style="opacity:.6;font-size:13px">
+      The token is the SENTRY_AUTH_TOKEN value from the server environment.
+      A session cookie keeps you logged in for 12 hours.
+    </p>
+  </section>
+</body>
+</html>

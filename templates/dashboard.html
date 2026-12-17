@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SENTRY Dashboard</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="dash">
+  <h1>SENTRY Dashboard</h1>
+  <section id="controls">
+    <span>State: <b id="state">?</b></span>
+    <button id="arm">Arm</button>
+    <button id="disarm">Disarm</button>
+    <button id="testalert">Test alert</button>
+  </section>
+  <section id="settings">
+    <label>Cooldown (seconds)
+      <input id="cooldown" type="number" min="1" max="3600" step="1">
+    </label>
+    <label>Min face size (px, sensitivity)
+      <input id="sensitivity" type="number" min="20" max="400" step="10" value="60">
+    </label>
+    <button id="savecfg">Save settings</button>
+    <span id="cfgmsg"></span>
+  </section>
+  <section>
+    <h2>Alert log (text only)</h2>
+    <ul id="alerts"></ul>
+  </section>
+  <script src="/static/dashboard.js"></script>
+</body>
+</html>
