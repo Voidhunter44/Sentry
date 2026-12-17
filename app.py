@@ -21,6 +21,9 @@ from fastapi.staticfiles import StaticFiles
 import vision
 from roaster import generate_roast
 
+from dotenv import load_dotenv
+load_dotenv()
+
 logger = logging.getLogger("sentry")
 
 VERSION = "2.0.0"

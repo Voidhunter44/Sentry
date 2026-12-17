@@ -10,7 +10,7 @@ SENTRY turns any Linux machine, standard USB webcam, and spare smartphone into a
 
 * **Real-Time Face Recognition:** Captures live video from any USB webcam and compares faces against an enrolled whitelist of trusted users.
 * **AI Visual Roaster:** Snaps a photo of unrecognized intruders and generates custom, context-aware roasts based on their expression or appearance.
-* **Remote "Guard Face" Display:** Streams animated SVG/Canvas eye states (`IDLE`, `SCANNING`, `INTRUDER_ALERT`) to any smartphone browser on your local network and speaks roasts aloud using the Web Speech API (TTS).
+* **Remote "Guard Face" Display:** Streams animated SVG/Canvas eye states (`IDLE`, `SCANNING`, `INTRUDER_ALERT`) to any smartphone browser on your local network and speaks roasts aloud using the Phonon neural TTS engine running in-browser, with Web Speech as a fallback.
 * **Instant Discord Alerts:** Automatically posts timestamped intruder snapshots and roast transcripts to a private Discord channel via webhook.
 * **Zero Proprietary Hardware Required:** Runs 100% on standard off-the-shelf webcams and browsers—no microcontrollers or custom PCBs needed.
 
@@ -20,7 +20,7 @@ SENTRY turns any Linux machine, standard USB webcam, and spare smartphone into a
 
 * **Backend & Vision:** Python 3.10+, FastAPI / Flask, OpenCV (`cv2`), `face_recognition`
 * **AI Roast Generation:** Vision-Language API / Local LLM prompt pipeline
-* **Frontend ("Guard Face" UI):** HTML5, CSS3, Vanilla JS, WebSockets, Web Speech API (TTS)
+* **Frontend ("Guard Face" UI):** HTML5, CSS3, Vanilla JS, WebSockets, Phonon 31M TTS (WASM  in-browser), Web Speech API (fallback)
 * **Notifications:** Discord Webhooks
 
 ---
@@ -48,7 +48,16 @@ source venv/bin/activate
 pip install -r requirements.txt
 ```
 
-### 3. Configure Environment Variables
+## 3. Install the TTS Model
+```bash
+Install the TTS engine:
+npm install phonon-tts
+mkdir -p static/phonon && cp -r node_modules/phonon-tts/. static/phonon/
+(first alert downloads the 64 MB voice model once, then it's cached in the browser)
+```
+
+
+### 4. Configure Environment Variables
 Create a `.env` file in the root directory:
 ```env
 DISCORD_WEBHOOK_URL=https://discord.com
@@ -57,7 +66,7 @@ CAMERA_INDEX=0
 COOLDOWN_SECONDS=15
 ```
 
-### 4. Enroll Trusted Faces
+### 5. Enroll Trusted Faces
 Drop clear, front-facing photos of yourself (and anyone else allowed in your room) into the `trusted_faces/` directory:
 ```text
 sentry/
@@ -66,7 +75,7 @@ sentry/
     └── sibling.jpg
 ```
 
-### 5. Run the Server
+### 6. Run the Server
 ```bash
 python app.py
 ```
@@ -88,8 +97,9 @@ sentry/
 ├── trusted_faces/          # Whitelisted face images
 ├── captures/               # Local log of intruder snapshots (gitignored)
 ├── static/
-│   ├── face.js             # Animated guard eyes & Web Speech TTS handler
-│   └── style.css           # Fullscreen HUD styling
+│   ├── face.js             # Animated guard eyes & Phonon TTS handler
+│   ├── style.css           # Fullscreen HUD styling
+│   └── phonon/ # Vendored phonon-tts engine
 ├── templates/
 │   └── index.html          # Mobile "Guard Face" interface
 ├── requirements.txt
