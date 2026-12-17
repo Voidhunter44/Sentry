@@ -123,3 +123,22 @@ sentry/
 
 MIT License — feel free to fork, modify, and deploy your own room guard.
 
+
+
+## Demo
+
+Live browser demo (simulated faces, no camera needed): https://voidhunter44.github.io/Sentry/
+
+## Screenshots
+
+<p align="center">
+  <img src="docs/images/guard-disarmed.png" width="45%" alt="Disarmed">
+    <img src="docs/images/guard-normal.png" width="45%" alt="Guarding">
+    </p>
+    <p align="center">
+      <img src="docs/images/guard-roast.png" width="45%" alt="Intruder alert with roast">
+        <img src="docs/images/dashboard-intruder.png" width="45%" alt="Dashboard intruder detection">
+        </p>
+        <p align="center">
+          <img src="docs/images/dashboard-trusted.png" width="45%" alt="Dashboard trusted face">
+          </p>
