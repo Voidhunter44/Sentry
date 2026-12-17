@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SENTRY Guard - Demo</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="idle">
+  <div id="hud">
+    <div id="eyes" aria-hidden="true">
+      <div class="eye"><div class="pupil"></div></div>
+      <div class="eye"><div class="pupil"></div></div>
+    </div>
+    <div id="mouth"></div>
+    <div id="status">GUARDING</div>
+    <div id="said"></div>
+    <button id="intruder">Simulate Intruder</button>
+    <div id="hint">Static demo. The real system uses a webcam, face recognition and a local LLM. This page only shows the guard face and voice.</div>
+  </div>
+  <script src="face-demo.js"></script>
+</body>
+</html>
