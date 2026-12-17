@@ -15,7 +15,7 @@ from pathlib import Path
 
 import httpx
 from fastapi import Depends, FastAPI, HTTPException, Request, Response, WebSocket, WebSocketDisconnect, status
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 import vision
@@ -279,8 +279,9 @@ class Sentry:
 def create_app(config: Config | None = None) -> FastAPI:
     config = config or Config.from_env()
     pipeline = vision.VisionPipeline(
-        camera_index=config.camera_index,
-        trusted_faces_dir=config.trusted_faces_dir,
+    camera_index=config.camera_index,
+    trusted_faces_dir=config.trusted_faces_dir,
+    poll_seconds=0.01,
     )
     sentry = Sentry(config, pipeline, sockets=set())
     sessions = {}
@@ -399,6 +400,20 @@ def create_app(config: Config | None = None) -> FastAPI:
     async def api_disarm(_: None = Depends(require_api_auth)):
         await sentry.set_armed(False)
         return {"armed": False, "state": sentry.state}
+
+    @app.get("/feed")
+    async def feed(_: None = Depends(require_api_auth)):
+        async def frames():
+            while True:
+                jpeg = pipeline.latest_annotated_jpeg()
+                if jpeg is None:
+                    await asyncio.sleep(0.5)
+                    continue
+                yield (b"--frame\r\nContent-Type: image/jpeg\r\n\r\n"
+                       + jpeg + b"\r\n")
+                await asyncio.sleep(0.2)
+        return StreamingResponse(
+            frames(), media_type="multipart/x-mixed-replace; boundary=frame")
 
     @app.get("/api/alerts")
     async def api_alerts(_: None = Depends(require_api_auth)):

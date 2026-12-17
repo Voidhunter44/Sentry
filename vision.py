@@ -31,6 +31,8 @@ class VisionPipeline:
         self._queue: "queue.Queue[VisionEvent]" = queue.Queue()
         self._thread: Optional[threading.Thread] = None
         self._stop = threading.Event()
+        self._annotated: Optional[bytes] = None
+        self._annotated_lock = threading.Lock()
 
     async def start(self) -> None:
         import cv2
@@ -55,6 +57,47 @@ class VisionPipeline:
         if min_face_px < 20:
             raise ValueError("min_face_px must be >= 20")
         self.min_face_px = int(min_face_px)
+
+    def latest_annotated_jpeg(self) -> Optional[bytes]:
+        with self._annotated_lock:
+            return self._annotated
+
+    def _annotate(self, frame: Any, faces: Any, kind: str, detail: str) -> None:
+        import cv2
+        colors = {"trusted_face": (60, 220, 60), "unknown_face": (60, 60, 230),
+                  "face_detected": (60, 200, 240)}
+        color = colors.get(kind, (200, 200, 200))
+        label = {"trusted_face": "TRUSTED", "unknown_face": "INTRUDER",
+                 "face_detected": "FACE"}.get(kind, "")
+        for (x, y, w, h) in faces:
+            cv2.rectangle(frame, (x, y), (x + w, y + h), color, 2)
+            if label:
+                cv2.putText(frame, label, (x, max(y - 8, 12)),
+                            cv2.FONT_HERSHEY_SIMPLEX, 0.6, color, 2)
+        if len(faces):
+            self._draw_landmarks(frame, faces)
+        jpeg = self._encode_jpeg(frame)
+        if jpeg is not None:
+            with self._annotated_lock:
+                self._annotated = jpeg
+
+    def _draw_landmarks(self, frame: Any, faces: Any) -> None:
+        import cv2
+        try:
+            import face_recognition
+        except ImportError:
+            return
+        x, y, w, h = max(faces, key=lambda f: f[2] * f[3])
+        rgb = frame[:, :, ::-1]
+        try:
+            marks = face_recognition.face_landmarks(rgb, [(y, x + w, y + h, x)])
+        except Exception:
+            return
+        if not marks:
+            return
+        for feature in marks[0].values():
+            for px, py in feature:
+                cv2.circle(frame, (px, py), 1, (240, 240, 240), -1)
 
     async def events(self) -> AsyncIterator[VisionEvent]:
         while True:
@@ -108,6 +151,7 @@ class VisionPipeline:
                     minSize=(self.min_face_px, self.min_face_px))
                 if len(faces) == 0:
                     face_present = False
+                    self._annotate(frame, (), "", "")
                     time.sleep(self.poll_seconds)
                     continue
                 if not face_present:
@@ -116,6 +160,7 @@ class VisionPipeline:
                                            detail="motion_face_seen"))
                 snapshot = self._encode_jpeg(frame)
                 kind, detail = self._classify(frame, trusted)
+                self._annotate(frame, faces, kind, detail)
                 self._emit(VisionEvent(kind=kind, snapshot_jpeg=snapshot,
                                        detail=detail))
                 time.sleep(self.poll_seconds)
@@ -128,7 +173,7 @@ class VisionPipeline:
             return "unknown_face", "no_trusted_faces_enrolled"
         try:
             import face_recognition
-            rgb = frame[:, :, ::-1]
+            rgb = frame[:, :, ::-1].copy()            
             locations = face_recognition.face_locations(rgb)
             encodings = face_recognition.face_encodings(rgb, locations)
             for encoding in encodings:

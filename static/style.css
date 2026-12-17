@@ -71,3 +71,5 @@ body.dash label { display: inline-block; margin: 6px 12px 6px 0; }
 #alerts { list-style: none; padding: 0; font-size: 14px; }
 #alerts li { padding: 8px; border-bottom: 1px solid #1e3a4a; word-break: break-word; }
 #alerts .ts { color: #5aa9bd; margin-right: 8px; }
+
+#camfeed { width: 100%; max-width: 640px; border: 1px solid #224; background: #000; }
