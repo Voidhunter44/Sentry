@@ -2,7 +2,7 @@
 
 > **An AI-powered webcam security guard that detects intruders, roasts them out loud via a remote smartphone display, and dispatches mugshots
 
-SENTRY turns any Linux machine, standard USB webcam, and spare smartphone into an autonomous room sentry. Built with Python, OpenCV, and Web Speech TTS, it monitors your space in real time, differentiates between trusted faces and intruders, and turns an old phone into an animated, trash-talking AI guard face.
+SENTRY turns any machine, standard USB webcam, and spare smartphone into an autonomous room sentry. Built with Python, OpenCV, and Web Speech TTS, it monitors your space in real time, differentiates between trusted faces and intruders, and turns an old phone into an animated, trash-talking AI guard face.
 
 ---
 
@@ -12,7 +12,6 @@ SENTRY turns any Linux machine, standard USB webcam, and spare smartphone into a
 * **AI Visual Roaster:** Snaps a photo of unrecognized intruders and generates custom, context-aware roasts based on their expression or appearance.
 * **Remote "Guard Face" Display:** Streams animated SVG/Canvas eye states (`IDLE`, `SCANNING`, `INTRUDER_ALERT`) to any smartphone browser on your local network and speaks roasts aloud using the Phonon neural TTS engine running in-browser, with Web Speech as a fallback.
 * **Instant Discord Alerts:** Automatically posts timestamped intruder snapshots and roast transcripts to a private Discord channel via webhook.
-* **Zero Proprietary Hardware Required:** Runs 100% on standard off-the-shelf webcams and browsers—no microcontrollers or custom PCBs needed.
 
 ---
 
@@ -27,9 +26,8 @@ SENTRY turns any Linux machine, standard USB webcam, and spare smartphone into a
 
 ## Hardware Setup
 
-1. **Host Server:** Linux machine or Chromebook (Crostini Linux) running the Python backend.
-2. **Camera:** Any USB webcam (e.g., Logitech Brio) connected to the host server.
-3. **Guard Display:** Any old Android/iOS smartphone mounted near your doorway, pointed at the local server URL in fullscreen browser mode.
+1. **Camera:** Any USB webcam (e.g., Logitech Brio) connected to the host server.
+2. **Guard Display:** Any old Android/iOS smartphone mounted near your doorway, pointed at the local server URL in fullscreen browser mode.
 
 ---
 
@@ -58,7 +56,8 @@ mkdir -p static/phonon && cp -r node_modules/phonon-tts/. static/phonon/
 
 
 ### 4. Configure Environment Variables
-Create a `.env` file in the root directory:
+Create a `.env` file in the root directory
+(or duplicate .env.example and rename it to .env):
 ```env
 DISCORD_WEBHOOK_URL=https://discord.com
 ROAST_API_KEY=your_ai_api_key_here
@@ -108,18 +107,6 @@ sentry/
 
 ---
 
-## Roadmap
-
-- [ ] Real-time USB webcam capture & face detection
-- [ ] Whitelist face recognition (`trusted_faces/`)
-- [ ] Animated mobile browser "Guard Face" UI with Web Speech TTS
-- [ ] AI vision-based outfit/expression roast generator
-- [ ] Discord webhook alert integration with snapshot uploads
-- [ ] Web dashboard for viewing intrusion logs & adjusting sensitivity
-
----
-
 ## License
 
 MIT License — feel free to fork, modify, and deploy your own room guard.
-
