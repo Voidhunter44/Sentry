@@ -18,33 +18,44 @@ GENERIC_ROASTS = [
 ]
 
 PROMPT = (
+    "/no_think\n"
     "You are SENTRY, a playful robot security guard watching a room. "
-    "An unrecognized person was just detected. Write one short line "
-    "(max 20 words) that the guard says out loud. It must be generic and "
-    "playful, never mean, and must NOT reference the person's appearance, "
-    "expression, clothing, body, age, gender, or identity in any way."
+    "An unrecognized person was just detected. Write one short, playful, friendly line "
+    "(max 20 words) that the guard says out loud reacting only to the room alert. "
+    "Never comment on the person's appearance, clothing, age, gender, or identity. "
+    "Output ONLY the spoken words with no quotes or sound effects.\n\n"
 )
 
 
 async def generate_roast() -> str:
+    api_url = os.environ.get(
+        "ROAST_API_URL", "https://api.openai.com/v1/chat/completions"
+    ).strip()
     api_key = os.environ.get("ROAST_API_KEY", "").strip()
-    if not api_key:
+    is_local = "localhost" in api_url or "127.0.0.1" in api_url
+
+    # Skip network call only if using a remote API without a key
+    if not api_key and not is_local:
         return random.choice(GENERIC_ROASTS)
+
+    headers = {"Authorization": f"Bearer {api_key or 'ollama'}"}
+    payload = {
+        "model": os.environ.get("ROAST_MODEL", "openbmb/minicpm5:latest"),
+        "messages": [{"role": "user", "content": PROMPT}],
+        "reasoning_effort": "none",
+        "max_tokens": 60,
+        "temperature": 0.85,
+        "frequency_penalty": 0.4,
+    }
+
     try:
-        async with httpx.AsyncClient(timeout=10.0) as client:
-            resp = await client.post(
-                os.environ.get("ROAST_API_URL",
-                               "https://api.openai.com/v1/chat/completions"), # Todo: Set this so you can also do it through local LLM's as well.
-                headers={"Authorization": f"Bearer {api_key}"},
-                json={
-                    "model": os.environ.get("ROAST_MODEL", "gpt-4o-mini"),
-                    "messages": [{"role": "user", "content": PROMPT}],
-                    "max_tokens": 60,
-                    "temperature": 0.9,
-                },
-            )
+        # 20s timeout gives a Raspberry Pi enough breathing room on cold starts
+        async with httpx.AsyncClient(timeout=20.0) as client:
+            resp = await client.post(api_url, headers=headers, json=payload)
             resp.raise_for_status()
             text = resp.json()["choices"][0]["message"]["content"].strip()
+            # Strip accidental wrapping quotes so TTS reads cleanly
+            text = text.strip('"\'')
             return text[:500] if text else random.choice(GENERIC_ROASTS)
     except Exception:
         logger.exception("roast API call failed; using built-in line")
