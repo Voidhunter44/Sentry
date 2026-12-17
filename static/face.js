@@ -23,8 +23,8 @@
     if (phononFailed) return Promise.resolve(null);
     if (!phononLoading) {
       phononLoading = import("/static/phonon/index.js")
-        .then(function (m) { return m.PhononTTS.load({ lang: "en" }); })
-        .then(function (t) { phonon = t; return t; })
+        .then(function (m) { return m.PhononTTS.load({ lang: "en", onProgress: function (p) { if (!p.cached && p.total) statusEl.textContent = "VOICE " + Math.round(p.loaded / p.total * 100) + "%"; } }); })
+        .then(function (t) { phonon = t; if (statusEl.textContent.slice(0, 5) === "VOICE") setState(armed ? "idle" : "disarmed"); return t; })
         .catch(function () { phononFailed = true; return null; });
     }
     return phononLoading;
